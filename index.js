@@ -5,13 +5,16 @@ const { join, extname, parse } = require("node:path");
 const { mkdirSync, existsSync } = require("fs");
 
 const app = express();
-const PORT = 3001;
+
+const PORT = process.env.PORT || 3001;
+const url = process.env.URL || "http://localhost:" + PORT;
 
 // ----------------- CONFIG -----------------
 
 const UPLOAD_LOCATIONS = {
     RESUMES: join(__dirname, "/uploads/resumes"),
     AVATARS: join(__dirname, "/uploads/avatars"),
+    INTERNSHIPS: join(__dirname, "/uploads/internships"),
 };
 
 // Ensure upload directories exist
@@ -29,6 +32,10 @@ const fileRules = {
         types: [".png", ".jpg", ".jpeg"],
         maxSize: 2 * 1024 * 1024, // 2 MB
     },
+    INTERNSHIPS: {
+        types: [".pdf", ".doc", ".docx"],
+        maxSize: 10 * 1024 * 1024, // 10 MB
+    }
 };
 
 // ----------------- MULTER STORAGE -----------------
@@ -53,6 +60,7 @@ const createUploader = (destination, rules) =>
 
 const resumeUpload = createUploader(UPLOAD_LOCATIONS.RESUMES, fileRules.RESUME);
 const avatarUpload = createUploader(UPLOAD_LOCATIONS.AVATARS, fileRules.AVATAR);
+const internshipUpload = createUploader(UPLOAD_LOCATIONS.INTERNSHIPS, fileRules.INTERNSHIPS);
 
 // ----------------- ROUTES -----------------
 
@@ -61,7 +69,7 @@ app.post("/resumes", resumeUpload.single("resume"), (req, res) => {
     if (!req.file) return res.status(400).json({ error: "No file uploaded" });
 
     const id = parse(req.file.filename).name;
-    res.json({ id, url: `http://localhost:${PORT}/resumes/${req.file.filename}` });
+    res.json({ id, url: `${url}/resumes/${req.file.filename}` });
 });
 
 // Upload avatar
@@ -69,12 +77,22 @@ app.post("/avatars", avatarUpload.single("avatar"), (req, res) => {
     if (!req.file) return res.status(400).json({ error: "No file uploaded" });
 
     const id = parse(req.file.filename).name;
-    res.json({ id, url: `http://localhost:${PORT}/avatars/${req.file.filename}` });
+    res.json({ id, url: `${url}/avatars/${req.file.filename}` });
+});
+
+// Upload internship
+app.post("/internships", internshipUpload.single("internship"), (req, res) => {
+    if (!req.file) return res.status(400).json({ error: "No file uploaded" });
+
+    const id = parse(req.file.filename).name;
+    res.json({ id, url: `${url}/internships/${req.file.filename}` });
 });
 
 // Serve uploaded files
 app.use("/resumes", express.static(UPLOAD_LOCATIONS.RESUMES));
 app.use("/avatars", express.static(UPLOAD_LOCATIONS.AVATARS));
+app.use("/internships", express.static(UPLOAD_LOCATIONS.INTERNSHIPS));
+
 
 // ----------------- ERROR HANDLING -----------------
 
@@ -98,5 +116,5 @@ app.use((err, req, res, next) => {
 // ----------------- START SERVER -----------------
 
 app.listen(PORT, () => {
-    console.log(`File service running on http://localhost:${PORT}`);
+    console.log(`File service running on ${url}`);
 });
